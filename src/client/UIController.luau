@@ -1,0 +1,220 @@
+-- UIController: builds the whole HUD from code and keeps it in sync with the server's remotes.
+-- It only displays what the server sends; it never decides anything about the round.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local UIController = {}
+
+local PANEL_COLOR = Color3.fromRGB(15, 15, 20)
+local PANEL_TRANSPARENCY = 0.35
+local TEXT_COLOR = Color3.new(1, 1, 1)
+local HUNTER_COLOR = Color3.fromRGB(230, 70, 60)
+local PROP_COLOR = Color3.fromRGB(90, 190, 110)
+local HEALTH_FULL_COLOR = Color3.fromRGB(80, 200, 90)
+local HEALTH_EMPTY_COLOR = Color3.fromRGB(220, 50, 40)
+
+-- Phase text for each role; "default" is used for spectators or before a role is known.
+local PHASE_TEXT = {
+	Intermission = { default = "Next round starting" },
+	Hiding = { Hunter = "Props are hiding...", Prop = "Hide! The Hunter is coming", default = "Props are hiding..." },
+	Hunting = { Hunter = "Find the Props!", Prop = "Stay hidden!", default = "The Hunter is searching" },
+}
+
+local WINNER_TEXT = {
+	Hunter = "The Hunter wins!",
+	Props = "The Props win!",
+}
+
+local gui
+local phaseLabel, timerLabel, propsPanel, propsLabel, roleBanner, bannerLabel, healthPanel, healthFill, healthLabel
+
+local state = {
+	phase = "Waiting",
+	phaseInfo = nil,
+	role = nil,
+	bannerToken = 0,
+}
+
+local function addCorner(instance)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = instance
+end
+
+local function makePanel(name, size, position, anchor)
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	frame.Size = size
+	frame.Position = position
+	frame.AnchorPoint = anchor
+	frame.BackgroundColor3 = PANEL_COLOR
+	frame.BackgroundTransparency = PANEL_TRANSPARENCY
+	frame.BorderSizePixel = 0
+	frame.Parent = gui
+	addCorner(frame)
+	return frame
+end
+
+local function makeLabel(name, size, position, textSize, parent)
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.Size = size
+	label.Position = position
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.TextColor3 = TEXT_COLOR
+	label.TextSize = textSize
+	label.Text = ""
+	label.Parent = parent
+	return label
+end
+
+local function buildGui()
+	gui = Instance.new("ScreenGui")
+	gui.Name = "SilentHuntHud"
+	gui.ResetOnSpawn = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+	-- Top center: phase and countdown.
+	local topPanel = makePanel("PhasePanel", UDim2.fromOffset(340, 70), UDim2.new(0.5, 0, 0, 8), Vector2.new(0.5, 0))
+	phaseLabel = makeLabel("Phase", UDim2.new(1, -16, 0, 30), UDim2.fromOffset(8, 6), 20, topPanel)
+	timerLabel = makeLabel("Timer", UDim2.new(1, -16, 0, 28), UDim2.fromOffset(8, 36), 24, topPanel)
+
+	-- Role banner just under the top panel, away from the screen center.
+	roleBanner = makePanel("RoleBanner", UDim2.fromOffset(340, 48), UDim2.new(0.5, 0, 0, 86), Vector2.new(0.5, 0))
+	roleBanner.Visible = false
+	bannerLabel = makeLabel("Text", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), 26, roleBanner)
+
+	-- Top left: Props remaining.
+	propsPanel = makePanel("PropsPanel", UDim2.fromOffset(200, 40), UDim2.fromOffset(8, 8), Vector2.zero)
+	propsLabel = makeLabel("Text", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), 18, propsPanel)
+	propsPanel.Visible = false
+
+	-- Bottom center: Hunter health bar (Hunter only).
+	healthPanel = makePanel("HealthPanel", UDim2.fromOffset(320, 34), UDim2.new(0.5, 0, 1, -16), Vector2.new(0.5, 1))
+	healthPanel.Visible = false
+	local track = Instance.new("Frame")
+	track.Name = "Track"
+	track.Size = UDim2.new(1, -12, 1, -12)
+	track.Position = UDim2.fromOffset(6, 6)
+	track.BackgroundColor3 = Color3.fromRGB(45, 45, 50)
+	track.BorderSizePixel = 0
+	track.Parent = healthPanel
+	addCorner(track)
+	healthFill = Instance.new("Frame")
+	healthFill.Name = "Fill"
+	healthFill.Size = UDim2.fromScale(1, 1)
+	healthFill.BackgroundColor3 = HEALTH_FULL_COLOR
+	healthFill.BorderSizePixel = 0
+	healthFill.Parent = track
+	addCorner(healthFill)
+	healthLabel = makeLabel("Text", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), 16, track)
+	healthLabel.ZIndex = 2
+
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+end
+
+local function formatTime(seconds)
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
+end
+
+local function inRound()
+	return state.phase == "Hiding" or state.phase == "Hunting"
+end
+
+local function refresh()
+	local phase = state.phase
+	local info = state.phaseInfo
+
+	if phase == "Waiting" then
+		local count = info and info.playerCount or 0
+		local needed = info and info.minPlayers or Config.MIN_PLAYERS
+		phaseLabel.Text = string.format("Waiting for players (%d/%d)", count, needed)
+	elseif phase == "Ended" then
+		phaseLabel.Text = (info and WINNER_TEXT[info.winner]) or "Round over"
+	else
+		local texts = PHASE_TEXT[phase]
+		phaseLabel.Text = texts and (texts[state.role] or texts.default) or phase
+	end
+
+	timerLabel.Visible = phase ~= "Waiting"
+	propsPanel.Visible = inRound() or phase == "Ended"
+	healthPanel.Visible = state.role == "Hunter" and inRound()
+end
+
+local function showRoleBanner(role)
+	state.bannerToken += 1
+	local token = state.bannerToken
+	if role == "Hunter" then
+		bannerLabel.Text = "You are the HUNTER"
+		bannerLabel.TextColor3 = HUNTER_COLOR
+	else
+		bannerLabel.Text = "You are a PROP"
+		bannerLabel.TextColor3 = PROP_COLOR
+	end
+	roleBanner.Visible = true
+	task.delay(Config.ROLE_BANNER_SECONDS, function()
+		if state.bannerToken == token then
+			roleBanner.Visible = false
+		end
+	end)
+end
+
+local function hideRoleBanner()
+	state.bannerToken += 1
+	roleBanner.Visible = false
+end
+
+local function onPhaseChanged(phase, info)
+	state.phase = phase
+	state.phaseInfo = info
+	if phase == "Waiting" or phase == "Intermission" then
+		state.role = nil
+		hideRoleBanner()
+	end
+	refresh()
+end
+
+local function onRoleAssigned(role)
+	state.role = role
+	if role == "Hunter" or role == "Prop" then
+		showRoleBanner(role)
+	else
+		hideRoleBanner()
+	end
+	refresh()
+end
+
+local function onTimerUpdate(seconds)
+	timerLabel.Text = formatTime(seconds)
+end
+
+local function onPropsRemaining(count)
+	propsLabel.Text = string.format("Props remaining: %d", count)
+end
+
+local function onHunterHealth(health)
+	local fraction = math.clamp(health / Config.HUNTER_START_HEALTH, 0, 1)
+	healthFill.Size = UDim2.fromScale(fraction, 1)
+	healthFill.BackgroundColor3 = HEALTH_EMPTY_COLOR:Lerp(HEALTH_FULL_COLOR, fraction)
+	healthLabel.Text = string.format("Health %d / %d", health, Config.HUNTER_START_HEALTH)
+end
+
+function UIController.Start()
+	buildGui()
+	onHunterHealth(Config.HUNTER_START_HEALTH)
+	onPropsRemaining(0)
+	refresh()
+
+	Remotes.PhaseChanged.OnClientEvent:Connect(onPhaseChanged)
+	Remotes.RoleAssigned.OnClientEvent:Connect(onRoleAssigned)
+	Remotes.TimerUpdate.OnClientEvent:Connect(onTimerUpdate)
+	Remotes.PropsRemaining.OnClientEvent:Connect(onPropsRemaining)
+	Remotes.HunterHealth.OnClientEvent:Connect(onHunterHealth)
+end
+
+return UIController
