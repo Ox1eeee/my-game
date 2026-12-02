@@ -10,6 +10,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local SERVICE_ORDER = {
 	"ArenaService",
 	"DisguiseService",
+	"StrikeService",
 	"RoundService",
 }
 

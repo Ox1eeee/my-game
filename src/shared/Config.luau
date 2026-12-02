@@ -26,6 +26,8 @@ local Config = {
 	WRONG_STRIKE_DAMAGE = 10,
 	STRIKE_RANGE = 8,
 	STRIKE_COOLDOWN = 1,
+	STRIKE_CONE_DEGREES = 60, -- full width of the cone in front of the Hunter that a strike can hit
+	STRIKE_FLASH_SECONDS = 0.4, -- how long the hit / miss visual effect lasts
 	HUNTER_HEAL_ON_FIND = 0,
 	HUNTER_WALKSPEED = 18,
 

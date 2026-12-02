@@ -10,6 +10,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local CONTROLLER_ORDER = {
 	"UIController",
 	"PropController",
+	"HunterController",
 }
 
 for _, controllerName in CONTROLLER_ORDER do

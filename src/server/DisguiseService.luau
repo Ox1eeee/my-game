@@ -78,6 +78,16 @@ function DisguiseService.GetDisguise(player)
 	return disguises[player]
 end
 
+-- Server-only reverse lookup: the player wearing this model, or nil if it is a real decoy.
+function DisguiseService.GetPlayerFromModel(model)
+	for player, disguise in disguises do
+		if disguise == model then
+			return player
+		end
+	end
+	return nil
+end
+
 function DisguiseService.Start() end
 
 return DisguiseService
