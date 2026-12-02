@@ -263,6 +263,10 @@ local function gameLoop()
 end
 
 local function onPlayerAdded(player)
+	if #Players:GetPlayers() > Config.MAX_PLAYERS then
+		player:Kick(string.format("This server is full (%d players max). Please join another server.", Config.MAX_PLAYERS))
+		return
+	end
 	-- Bring the newcomer's client up to date. Anyone joining during a round watches until the next one.
 	local info = if phase == "Waiting" then getWaitingInfo(#Players:GetPlayers()) else nil
 	Remotes.PhaseChanged:FireClient(player, phase, info)

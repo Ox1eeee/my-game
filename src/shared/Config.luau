@@ -3,6 +3,7 @@ local Config = {
 	-- Round flow
 	TESTING_MODE = false, -- when true, MIN_PLAYERS is treated as 1 so one person can test alone
 	MIN_PLAYERS = 2,
+	MAX_PLAYERS = 6, -- extra players are turned away with a "server is full" message
 	INTERMISSION_SECONDS = 10,
 	HIDE_SECONDS = 20,
 	HUNT_SECONDS = 180,
