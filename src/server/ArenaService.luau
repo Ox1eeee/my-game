@@ -162,7 +162,7 @@ end
 
 -- Upright bounding size of an unplaced decoy (pivot at the origin). Done by hand because
 -- Model:GetExtentsSize aligns to the PrimaryPart, which is rotated for barrels.
-local function getUprightSize(model)
+function ArenaService.GetUprightSize(model)
 	local minCorner = Vector3.new(math.huge, math.huge, math.huge)
 	local maxCorner = -minCorner
 	for _, part in model:GetDescendants() do
@@ -189,7 +189,7 @@ local function spawnDecoys(folder)
 
 	for _ = 1, Config.DECOY_COUNT do
 		local decoy = ArenaService.CreateDecoy()
-		local extents = getUprightSize(decoy)
+		local extents = ArenaService.GetUprightSize(decoy)
 		local radius = math.sqrt(extents.X ^ 2 + extents.Z ^ 2) / 2
 		local limit = half - radius - Config.DECOY_MIN_GAP
 
