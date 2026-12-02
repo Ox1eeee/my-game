@@ -17,6 +17,7 @@ local PROP_COLOR = Color3.fromRGB(90, 190, 110)
 local HEALTH_FULL_COLOR = Color3.fromRGB(80, 200, 90)
 local HEALTH_EMPTY_COLOR = Color3.fromRGB(220, 50, 40)
 local FROZEN_COLOR = Color3.fromRGB(120, 200, 255)
+local RESULT_COLOR = Color3.fromRGB(255, 210, 60)
 
 -- Phase text for each role; "default" is used for spectators or before a role is known.
 local PHASE_TEXT = {
@@ -144,7 +145,7 @@ local function refresh()
 		local needed = info and info.minPlayers or Config.MIN_PLAYERS
 		phaseLabel.Text = string.format("Waiting for players (%d/%d)", count, needed)
 	elseif phase == "Ended" then
-		phaseLabel.Text = (info and WINNER_TEXT[info.winner]) or "Round over"
+		phaseLabel.Text = if info and info.reason then "Round over: " .. info.reason else "Round over"
 	else
 		local texts = PHASE_TEXT[phase]
 		phaseLabel.Text = texts and (texts[state.role] or texts.default) or phase
@@ -206,6 +207,14 @@ local function onRoleAssigned(role)
 	refresh()
 end
 
+-- Big result banner, shown until the next Intermission clears it.
+local function onRoundResult(winner)
+	state.bannerToken += 1
+	bannerLabel.Text = WINNER_TEXT[winner] or "Round over"
+	bannerLabel.TextColor3 = RESULT_COLOR
+	roleBanner.Visible = true
+end
+
 local function onTimerUpdate(seconds)
 	timerLabel.Text = formatTime(seconds)
 end
@@ -250,6 +259,7 @@ function UIController.Start()
 	Remotes.TimerUpdate.OnClientEvent:Connect(onTimerUpdate)
 	Remotes.PropsRemaining.OnClientEvent:Connect(onPropsRemaining)
 	Remotes.HunterHealth.OnClientEvent:Connect(onHunterHealth)
+	Remotes.RoundResult.OnClientEvent:Connect(onRoundResult)
 
 	local player = Players.LocalPlayer
 	player.CharacterAdded:Connect(watchCharacter)

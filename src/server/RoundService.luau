@@ -15,6 +15,7 @@ local RoundService = {}
 
 local STOP_CHECK_INTERVAL = 0.1 -- how often countdowns check whether the round ended early
 local CHARACTER_HEIGHT_OFFSET = 3 -- root part height above the ground when teleporting
+local REVEAL_COLOR = Color3.fromRGB(255, 210, 60)
 
 local random = Random.new()
 local phase = "Waiting"
@@ -211,6 +212,22 @@ local function cleanupRound()
 	ArenaService.Rebuild()
 end
 
+-- During Ended only: outline every surviving Prop's disguise so everyone sees where they hid.
+-- The highlights are destroyed with the disguises in cleanupRound.
+local function revealSurvivors()
+	for player in round.props do
+		local disguise = DisguiseService.GetDisguise(player)
+		if disguise then
+			local highlight = Instance.new("Highlight")
+			highlight.FillColor = REVEAL_COLOR
+			highlight.FillTransparency = 0.4
+			highlight.OutlineColor = REVEAL_COLOR
+			highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+			highlight.Parent = disguise
+		end
+	end
+end
+
 local function runRound()
 	setPhase("Hiding")
 	if countdown(Config.HIDE_SECONDS, roundEnded) then
@@ -221,6 +238,7 @@ local function runRound()
 		end
 	end
 
+	revealSurvivors()
 	Remotes.RoundResult:FireAllClients(round.winner, round.reason)
 	setPhase("Ended", { winner = round.winner, reason = round.reason })
 	countdown(Config.END_SCREEN_SECONDS, function()
@@ -302,6 +320,9 @@ end
 local function setHunterHealth(health)
 	round.hunterHealth = math.clamp(health, 0, Config.HUNTER_START_HEALTH)
 	Remotes.HunterHealth:FireClient(round.hunter, round.hunterHealth)
+	if round.hunterHealth <= 0 then
+		endRound("Props", "the Hunter ran out of health")
+	end
 end
 
 -- Click from the Hunter. The server alone decides what (if anything) was hit.
