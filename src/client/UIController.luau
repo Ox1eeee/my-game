@@ -16,6 +16,7 @@ local HUNTER_COLOR = Color3.fromRGB(230, 70, 60)
 local PROP_COLOR = Color3.fromRGB(90, 190, 110)
 local HEALTH_FULL_COLOR = Color3.fromRGB(80, 200, 90)
 local HEALTH_EMPTY_COLOR = Color3.fromRGB(220, 50, 40)
+local FROZEN_COLOR = Color3.fromRGB(120, 200, 255)
 
 -- Phase text for each role; "default" is used for spectators or before a role is known.
 local PHASE_TEXT = {
@@ -31,12 +32,15 @@ local WINNER_TEXT = {
 
 local gui
 local phaseLabel, timerLabel, propsPanel, propsLabel, roleBanner, bannerLabel, healthPanel, healthFill, healthLabel
+local freezePanel, freezeLabel
+local anchoredConnection
 
 local state = {
 	phase = "Waiting",
 	phaseInfo = nil,
 	role = nil,
 	bannerToken = 0,
+	frozen = false,
 }
 
 local function addCorner(instance)
@@ -115,6 +119,11 @@ local function buildGui()
 	healthLabel = makeLabel("Text", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), 16, track)
 	healthLabel.ZIndex = 2
 
+	-- Bottom center: freeze hint (Props only; never shown together with the Hunter health bar).
+	freezePanel = makePanel("FreezePanel", UDim2.fromOffset(320, 34), UDim2.new(0.5, 0, 1, -16), Vector2.new(0.5, 1))
+	freezeLabel = makeLabel("Text", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), 16, freezePanel)
+	freezePanel.Visible = false
+
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
 
@@ -144,6 +153,14 @@ local function refresh()
 	timerLabel.Visible = phase ~= "Waiting"
 	propsPanel.Visible = inRound() or phase == "Ended"
 	healthPanel.Visible = state.role == "Hunter" and inRound()
+	freezePanel.Visible = state.role == "Prop" and inRound()
+	if state.frozen then
+		freezeLabel.Text = "FROZEN - press F to move"
+		freezeLabel.TextColor3 = FROZEN_COLOR
+	else
+		freezeLabel.Text = "Press F to freeze in place"
+		freezeLabel.TextColor3 = TEXT_COLOR
+	end
 end
 
 local function showRoleBanner(role)
@@ -204,6 +221,24 @@ local function onHunterHealth(health)
 	healthLabel.Text = string.format("Health %d / %d", health, Config.HUNTER_START_HEALTH)
 end
 
+-- The server anchors a Prop's root while frozen; mirror that in the freeze hint.
+local function watchCharacter(character)
+	if anchoredConnection then
+		anchoredConnection:Disconnect()
+		anchoredConnection = nil
+	end
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	if not root or root.Parent ~= character then
+		return
+	end
+	state.frozen = root.Anchored
+	anchoredConnection = root:GetPropertyChangedSignal("Anchored"):Connect(function()
+		state.frozen = root.Anchored
+		refresh()
+	end)
+	refresh()
+end
+
 function UIController.Start()
 	buildGui()
 	onHunterHealth(Config.HUNTER_START_HEALTH)
@@ -215,6 +250,12 @@ function UIController.Start()
 	Remotes.TimerUpdate.OnClientEvent:Connect(onTimerUpdate)
 	Remotes.PropsRemaining.OnClientEvent:Connect(onPropsRemaining)
 	Remotes.HunterHealth.OnClientEvent:Connect(onHunterHealth)
+
+	local player = Players.LocalPlayer
+	player.CharacterAdded:Connect(watchCharacter)
+	if player.Character then
+		task.spawn(watchCharacter, player.Character)
+	end
 end
 
 return UIController

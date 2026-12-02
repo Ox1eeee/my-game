@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local ArenaService = require(script.Parent:WaitForChild("ArenaService"))
+local DisguiseService = require(script.Parent:WaitForChild("DisguiseService"))
 
 local RoundService = {}
 
@@ -20,6 +21,7 @@ local phase = "Waiting"
 -- The active round, or nil between rounds. Never replicated.
 -- hunter: Player, props: { [Player]: true } (still alive), participants: { [Player]: true } (in the round
 -- at the start), startingPropCount: number, hunterHealth: number, connections: { RBXScriptConnection },
+-- lastFreezeToggle: { [Player]: number } (os.clock of each Prop's last freeze toggle),
 -- ended: boolean, winner: "Hunter" | "Props" | nil, reason: string
 local round = nil
 
@@ -70,6 +72,7 @@ local function eliminateProp(player)
 		return
 	end
 	round.props[player] = nil
+	DisguiseService.Remove(player)
 	print(string.format("[RoundService] Prop eliminated: %s", player.Name))
 	if player.Parent == Players then
 		Remotes.RoleAssigned:FireClient(player, "Spectator")
@@ -135,6 +138,7 @@ local function startRound()
 		startingPropCount = 0,
 		hunterHealth = Config.HUNTER_START_HEALTH,
 		connections = {},
+		lastFreezeToggle = {},
 		ended = false,
 		winner = nil,
 		reason = "",
@@ -155,6 +159,7 @@ local function startRound()
 			local spot = ArenaService.GetRandomOpenPosition(Config.PROP_SPAWN_CLEARANCE)
 			character:PivotTo(CFrame.new(spot + Vector3.new(0, CHARACTER_HEIGHT_OFFSET, 0)))
 			humanoid.WalkSpeed = Config.PROP_WALKSPEED
+			DisguiseService.Apply(player, character, humanoid, root)
 			Remotes.RoleAssigned:FireClient(player, "Prop")
 		end
 
@@ -187,11 +192,13 @@ local function releaseHunter()
 	end
 end
 
--- Disconnects round connections, respawns participants into the lobby, and rebuilds the arena.
+-- Disconnects round connections, removes disguises, respawns participants into the lobby (which
+-- restores their normal look, speed and anchoring), and rebuilds the arena.
 local function cleanupRound()
 	for _, connection in round.connections do
 		connection:Disconnect()
 	end
+	DisguiseService.RemoveAll()
 	for player in round.participants do
 		if player.Parent == Players then
 			player:LoadCharacter()
@@ -257,6 +264,27 @@ local function onPlayerRemoving(player)
 	end
 end
 
+-- F key from a Prop: toggle anchoring of their HumanoidRootPart. Anything invalid is ignored.
+local function onFreezeRequest(player)
+	if not round or round.ended or not round.props[player] then
+		return
+	end
+	if phase ~= "Hiding" and phase ~= "Hunting" then
+		return
+	end
+	local now = os.clock()
+	local last = round.lastFreezeToggle[player]
+	if last and now - last < Config.PROP_FREEZE_COOLDOWN then
+		return
+	end
+	local _, _, root = getAliveCharacter(player)
+	if not root then
+		return
+	end
+	round.lastFreezeToggle[player] = now
+	root.Anchored = not root.Anchored
+end
+
 function RoundService.GetPhase()
 	return phase
 end
@@ -264,6 +292,7 @@ end
 function RoundService.Start()
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	Remotes.FreezeRequest.OnServerEvent:Connect(onFreezeRequest)
 	for _, player in Players:GetPlayers() do
 		onPlayerAdded(player)
 	end
