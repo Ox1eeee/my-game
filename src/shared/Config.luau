@@ -7,6 +7,7 @@ local Config = {
 	HIDE_SECONDS = 20,
 	HUNT_SECONDS = 180,
 	END_SCREEN_SECONDS = 6,
+	ROLE_BANNER_SECONDS = 4, -- how long "You are the HUNTER" / "You are a PROP" stays on screen
 
 	-- Arena
 	DECOY_COUNT = 60,
