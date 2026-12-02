@@ -1,3 +1,4 @@
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local COIN_COUNT = 20
@@ -24,6 +25,25 @@ local function spawnCoin()
 	local x = random:NextNumber(-SPAWN_RANGE, SPAWN_RANGE)
 	local z = random:NextNumber(-SPAWN_RANGE, SPAWN_RANGE)
 	coin.CFrame = CFrame.new(x, COIN_HEIGHT, z) * CFrame.Angles(0, random:NextNumber(0, 2 * math.pi), 0)
+
+	local collected = false
+	coin.Touched:Connect(function(hit)
+		if collected then
+			return
+		end
+		local character = hit:FindFirstAncestorOfClass("Model")
+		local player = character and Players:GetPlayerFromCharacter(character)
+		local leaderstats = player and player:FindFirstChild("leaderstats")
+		local coins = leaderstats and leaderstats:FindFirstChild("Coins")
+		if not coins then
+			return
+		end
+
+		collected = true
+		coin:Destroy()
+		coins.Value += 1
+		spawnCoin()
+	end)
 
 	coin.Parent = coinsFolder
 	return coin
