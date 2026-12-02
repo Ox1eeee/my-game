@@ -48,6 +48,22 @@
             512
           ]
         }
+      },
+      "SpawnLocation": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "Position": [
+            0,
+            0.5,
+            0
+          ],
+          "Size": [
+            12,
+            1,
+            12
+          ]
+        }
       }
     },
     "Lighting": {
