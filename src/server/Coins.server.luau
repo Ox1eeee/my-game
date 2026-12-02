@@ -5,6 +5,7 @@ local COIN_COUNT = 20
 local SPAWN_RANGE = 240 -- studs from the center; the baseplate is 512x512
 local COIN_HEIGHT = 3 -- the baseplate's top surface is at Y = 0
 local SPIN_SPEED = math.rad(90) -- radians per second
+local MAX_PICKUP_DISTANCE = 10 -- studs; rejects touches faked from far away
 
 local random = Random.new()
 
@@ -33,6 +34,10 @@ local function spawnCoin()
 		end
 		local character = hit:FindFirstAncestorOfClass("Model")
 		local player = character and Players:GetPlayerFromCharacter(character)
+		local rootPart = character and character:FindFirstChild("HumanoidRootPart")
+		if not rootPart or (rootPart.Position - coin.Position).Magnitude > MAX_PICKUP_DISTANCE then
+			return
+		end
 		local leaderstats = player and player:FindFirstChild("leaderstats")
 		local coins = leaderstats and leaderstats:FindFirstChild("Coins")
 		if not coins then
