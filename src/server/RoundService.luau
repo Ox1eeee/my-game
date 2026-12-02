@@ -9,6 +9,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local ArenaService = require(script.Parent:WaitForChild("ArenaService"))
 local DisguiseService = require(script.Parent:WaitForChild("DisguiseService"))
+local StrikeService = require(script.Parent:WaitForChild("StrikeService"))
 
 local RoundService = {}
 
@@ -22,6 +23,7 @@ local phase = "Waiting"
 -- hunter: Player, props: { [Player]: true } (still alive), participants: { [Player]: true } (in the round
 -- at the start), startingPropCount: number, hunterHealth: number, connections: { RBXScriptConnection },
 -- lastFreezeToggle: { [Player]: number } (os.clock of each Prop's last freeze toggle),
+-- lastStrike: number? (os.clock of the Hunter's last accepted strike),
 -- ended: boolean, winner: "Hunter" | "Props" | nil, reason: string
 local round = nil
 
@@ -139,6 +141,7 @@ local function startRound()
 		hunterHealth = Config.HUNTER_START_HEALTH,
 		connections = {},
 		lastFreezeToggle = {},
+		lastStrike = nil,
 		ended = false,
 		winner = nil,
 		reason = "",
@@ -285,6 +288,56 @@ local function onFreezeRequest(player)
 	root.Anchored = not root.Anchored
 end
 
+-- Uses the client's look direction only if it is a sane vector; otherwise the way the Hunter faces.
+local function getStrikeDirection(root, direction)
+	if typeof(direction) == "Vector3" then
+		local magnitude = direction.Magnitude
+		if magnitude == magnitude and magnitude > 0.01 and magnitude < math.huge then
+			return direction
+		end
+	end
+	return root.CFrame.LookVector
+end
+
+local function setHunterHealth(health)
+	round.hunterHealth = math.clamp(health, 0, Config.HUNTER_START_HEALTH)
+	Remotes.HunterHealth:FireClient(round.hunter, round.hunterHealth)
+end
+
+-- Click from the Hunter. The server alone decides what (if anything) was hit.
+local function onStrikeRequest(player, direction)
+	if not round or round.ended or player ~= round.hunter or phase ~= "Hunting" then
+		return
+	end
+	local now = os.clock()
+	if round.lastStrike and now - round.lastStrike < Config.STRIKE_COOLDOWN then
+		return
+	end
+	local _, _, root = getAliveCharacter(player)
+	if not root then
+		return
+	end
+	round.lastStrike = now
+
+	local target = StrikeService.FindTarget(root.Position, getStrikeDirection(root, direction))
+	if not target then
+		return
+	end
+	local victim = DisguiseService.GetPlayerFromModel(target)
+	if victim and round.props[victim] then
+		StrikeService.PlayFoundEffect(target:GetPivot().Position)
+		print(string.format("[RoundService] %s found %s", player.Name, victim.Name))
+		eliminateProp(victim)
+		setHunterHealth(round.hunterHealth + Config.HUNTER_HEAL_ON_FIND)
+		if victim.Parent == Players then
+			task.spawn(victim.LoadCharacter, victim) -- back to the lobby as a spectator
+		end
+	elseif not victim then
+		StrikeService.PlayMissEffect(target)
+		setHunterHealth(round.hunterHealth - Config.WRONG_STRIKE_DAMAGE)
+	end
+end
+
 function RoundService.GetPhase()
 	return phase
 end
@@ -293,6 +346,7 @@ function RoundService.Start()
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	Remotes.FreezeRequest.OnServerEvent:Connect(onFreezeRequest)
+	Remotes.StrikeRequest.OnServerEvent:Connect(onStrikeRequest)
 	for _, player in Players:GetPlayers() do
 		onPlayerAdded(player)
 	end
