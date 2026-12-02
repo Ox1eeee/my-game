@@ -23,6 +23,7 @@ local function makePart(name, size, color, material, parent)
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Anchored = false
+	part.Massless = true -- no effect on anchored decoys; matches disguises so Massless is not a tell
 	part.Parent = parent
 	return part
 end

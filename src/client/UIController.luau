@@ -34,7 +34,7 @@ local WINNER_TEXT = {
 
 local gui
 local phaseLabel, timerLabel, propsPanel, propsLabel, roleBanner, bannerLabel, healthPanel, healthFill, healthLabel
-local freezePanel, freezeLabel, spectatorPanel
+local freezePanel, freezeLabel, spectatorPanel, blindfold
 local anchoredConnection
 
 local state = {
@@ -84,6 +84,16 @@ local function buildGui()
 	gui.Name = "SilentHuntHud"
 	gui.ResetOnSpawn = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+	-- Full-screen blackout for the Hunter during Hiding, drawn behind the HUD panels.
+	blindfold = Instance.new("Frame")
+	blindfold.Name = "Blindfold"
+	blindfold.Size = UDim2.fromScale(1, 1)
+	blindfold.BackgroundColor3 = Color3.new(0, 0, 0)
+	blindfold.BorderSizePixel = 0
+	blindfold.ZIndex = 0
+	blindfold.Visible = false
+	blindfold.Parent = gui
 
 	-- Top center: phase and countdown.
 	local topPanel = makePanel("PhasePanel", UDim2.fromOffset(340, 70), UDim2.new(0.5, 0, 0, 8), Vector2.new(0.5, 0))
@@ -161,6 +171,7 @@ local function refresh()
 	propsPanel.Visible = inRound() or phase == "Ended"
 	healthPanel.Visible = state.role == "Hunter" and inRound()
 	freezePanel.Visible = state.role == "Prop" and inRound()
+	blindfold.Visible = state.role == "Hunter" and phase == "Hiding"
 	spectatorPanel.Visible = state.role == "Spectator" and (inRound() or phase == "Ended")
 	if state.frozen then
 		freezeLabel.Text = "FROZEN - press F to move"
