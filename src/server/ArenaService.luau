@@ -12,6 +12,7 @@ local MAX_PLACEMENT_ATTEMPTS = 50
 
 local random = Random.new()
 local arenaFolder = nil
+local decoySpots = {} -- { position = Vector3 (XZ), radius = number } for every placed decoy
 
 local function makePart(name, size, color, material, parent)
 	local part = Instance.new("Part")
@@ -184,7 +185,7 @@ end
 local function spawnDecoys(folder)
 	local half = Config.ARENA_SIZE / 2
 	local floorTop = ArenaService.GetFloorTopY()
-	local placed = {} -- { position = Vector3 (XZ), radius = number }
+	local placed = {}
 
 	for _ = 1, Config.DECOY_COUNT do
 		local decoy = ArenaService.CreateDecoy()
@@ -223,6 +224,7 @@ local function spawnDecoys(folder)
 		end
 	end
 
+	decoySpots = placed
 	return #placed
 end
 
@@ -242,15 +244,49 @@ function ArenaService.Rebuild()
 	folder.Parent = workspace
 	arenaFolder = folder
 
+	-- Players spawn in a lobby outside the walls; RoundService teleports them in at round start.
 	local spawnLocation = workspace:FindFirstChildOfClass("SpawnLocation")
 	if spawnLocation then
-		spawnLocation.Position = Vector3.new(0, ArenaService.GetFloorTopY() + spawnLocation.Size.Y / 2, 0)
+		spawnLocation.Position = ArenaService.GetLobbyPosition() + Vector3.new(0, spawnLocation.Size.Y / 2, 0)
 	end
 
 	if placedCount < Config.DECOY_COUNT then
 		warn(string.format("[ArenaService] Only placed %d of %d decoys (arena too crowded)", placedCount, Config.DECOY_COUNT))
 	end
 	print(string.format("[ArenaService] Arena built with %d decoys", placedCount))
+end
+
+-- Ground-level point outside the arena wall (on the Baseplate) used as the lobby.
+function ArenaService.GetLobbyPosition()
+	return Vector3.new(0, 0, Config.ARENA_SIZE / 2 + Config.WALL_THICKNESS + Config.LOBBY_DISTANCE)
+end
+
+-- Ground-level point at the arena center.
+function ArenaService.GetCenterPosition()
+	return Vector3.new(0, ArenaService.GetFloorTopY(), 0)
+end
+
+-- Random ground-level point inside the arena that is clear of decoys and outside the center area.
+-- Falls back to the last candidate if the arena is too crowded to find a clear one.
+function ArenaService.GetRandomOpenPosition(clearance)
+	local limit = Config.ARENA_SIZE / 2 - clearance
+	local candidate = Vector3.zero
+	for _ = 1, MAX_PLACEMENT_ATTEMPTS do
+		candidate = Vector3.new(random:NextNumber(-limit, limit), 0, random:NextNumber(-limit, limit))
+		local fits = candidate.Magnitude >= Config.ARENA_CENTER_CLEAR_RADIUS + clearance
+		if fits then
+			for _, spot in decoySpots do
+				if (candidate - spot.position).Magnitude < spot.radius + clearance then
+					fits = false
+					break
+				end
+			end
+		end
+		if fits then
+			break
+		end
+	end
+	return candidate + Vector3.new(0, ArenaService.GetFloorTopY(), 0)
 end
 
 function ArenaService.GetDecoyFolder()

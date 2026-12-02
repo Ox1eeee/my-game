@@ -1,6 +1,7 @@
 -- Config: every tuning number for Silent Hunt. Other files read values from here instead of hardcoding them.
 local Config = {
 	-- Round flow
+	TESTING_MODE = false, -- when true, MIN_PLAYERS is treated as 1 so one person can test alone
 	MIN_PLAYERS = 2,
 	INTERMISSION_SECONDS = 10,
 	HIDE_SECONDS = 20,
@@ -16,6 +17,8 @@ local Config = {
 	ARENA_CENTER_CLEAR_RADIUS = 10, -- no decoys this close to the center, where the Hunter starts
 	DECOY_SCALE_MIN = 0.85,
 	DECOY_SCALE_MAX = 1.2,
+	LOBBY_DISTANCE = 20, -- studs outside the arena wall where players spawn between rounds
+	PROP_SPAWN_CLEARANCE = 3, -- studs kept between a Prop's start spot and any decoy
 
 	-- Hunter
 	HUNTER_START_HEALTH = 100,

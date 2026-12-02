@@ -9,6 +9,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 -- Later steps add them to this list in start order.
 local SERVICE_ORDER = {
 	"ArenaService",
+	"RoundService",
 }
 
 for _, serviceName in SERVICE_ORDER do
