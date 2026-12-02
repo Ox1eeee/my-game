@@ -18,6 +18,7 @@ local HEALTH_FULL_COLOR = Color3.fromRGB(80, 200, 90)
 local HEALTH_EMPTY_COLOR = Color3.fromRGB(220, 50, 40)
 local FROZEN_COLOR = Color3.fromRGB(120, 200, 255)
 local RESULT_COLOR = Color3.fromRGB(255, 210, 60)
+local TIMER_WARNING_COLOR = Color3.fromRGB(255, 70, 60)
 
 -- Phase text for each role; "default" is used for spectators or before a role is known.
 local PHASE_TEXT = {
@@ -33,7 +34,7 @@ local WINNER_TEXT = {
 
 local gui
 local phaseLabel, timerLabel, propsPanel, propsLabel, roleBanner, bannerLabel, healthPanel, healthFill, healthLabel
-local freezePanel, freezeLabel
+local freezePanel, freezeLabel, spectatorPanel
 local anchoredConnection
 
 local state = {
@@ -125,6 +126,11 @@ local function buildGui()
 	freezeLabel = makeLabel("Text", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), 16, freezePanel)
 	freezePanel.Visible = false
 
+	-- Under the banner: spectator notice.
+	spectatorPanel = makePanel("SpectatorPanel", UDim2.fromOffset(240, 36), UDim2.new(0, 8, 0, 56), Vector2.zero)
+	makeLabel("Text", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), 18, spectatorPanel).Text = "You are spectating"
+	spectatorPanel.Visible = false
+
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
 
@@ -155,6 +161,7 @@ local function refresh()
 	propsPanel.Visible = inRound() or phase == "Ended"
 	healthPanel.Visible = state.role == "Hunter" and inRound()
 	freezePanel.Visible = state.role == "Prop" and inRound()
+	spectatorPanel.Visible = state.role == "Spectator" and (inRound() or phase == "Ended")
 	if state.frozen then
 		freezeLabel.Text = "FROZEN - press F to move"
 		freezeLabel.TextColor3 = FROZEN_COLOR
@@ -217,6 +224,8 @@ end
 
 local function onTimerUpdate(seconds)
 	timerLabel.Text = formatTime(seconds)
+	local warning = state.phase == "Hunting" and seconds <= Config.TIMER_WARNING_SECONDS
+	timerLabel.TextColor3 = if warning then TIMER_WARNING_COLOR else TEXT_COLOR
 end
 
 local function onPropsRemaining(count)

@@ -7,6 +7,7 @@ local Config = {
 	HIDE_SECONDS = 20,
 	HUNT_SECONDS = 180,
 	END_SCREEN_SECONDS = 6,
+	TIMER_WARNING_SECONDS = 10, -- the Hunting timer turns red for the last this-many seconds
 	ROLE_BANNER_SECONDS = 4, -- how long "You are the HUNTER" / "You are a PROP" stays on screen
 
 	-- Arena
@@ -20,6 +21,11 @@ local Config = {
 	DECOY_SCALE_MAX = 1.2,
 	LOBBY_DISTANCE = 20, -- studs outside the arena wall where players spawn between rounds
 	PROP_SPAWN_CLEARANCE = 3, -- studs kept between a Prop's start spot and any decoy
+
+	-- Spectator camera (orbits above the arena)
+	SPECTATOR_ORBIT_HEIGHT = 70,
+	SPECTATOR_ORBIT_RADIUS = 90,
+	SPECTATOR_ORBIT_SECONDS = 40, -- time for one full circle
 
 	-- Hunter
 	HUNTER_START_HEALTH = 100,

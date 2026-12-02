@@ -11,6 +11,7 @@ local CONTROLLER_ORDER = {
 	"UIController",
 	"PropController",
 	"HunterController",
+	"SpectatorController",
 }
 
 for _, controllerName in CONTROLLER_ORDER do
