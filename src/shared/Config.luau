@@ -11,6 +11,11 @@ local Config = {
 	DECOY_COUNT = 60,
 	ARENA_SIZE = 120, -- studs, square
 	WALL_HEIGHT = 20,
+	WALL_THICKNESS = 2,
+	DECOY_MIN_GAP = 2, -- studs of empty space kept between decoys
+	ARENA_CENTER_CLEAR_RADIUS = 10, -- no decoys this close to the center, where the Hunter starts
+	DECOY_SCALE_MIN = 0.85,
+	DECOY_SCALE_MAX = 1.2,
 
 	-- Hunter
 	HUNTER_START_HEALTH = 100,

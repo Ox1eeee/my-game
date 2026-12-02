@@ -7,7 +7,9 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 
 -- Services are ModuleScripts in this folder that return a table with a Start() function.
 -- Later steps add them to this list in start order.
-local SERVICE_ORDER = {}
+local SERVICE_ORDER = {
+	"ArenaService",
+}
 
 for _, serviceName in SERVICE_ORDER do
 	local service = require(script:WaitForChild(serviceName))
