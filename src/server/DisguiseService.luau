@@ -31,11 +31,12 @@ local function hideCharacter(character, humanoid)
 end
 
 -- Hides the character and welds a random decoy-type model to its HumanoidRootPart.
-function DisguiseService.Apply(player, character, humanoid, root)
+-- decoyType is optional; a random type is used when it is nil.
+function DisguiseService.Apply(player, character, humanoid, root, decoyType)
 	DisguiseService.Remove(player)
 	hideCharacter(character, humanoid)
 
-	local disguise = ArenaService.CreateDecoy()
+	local disguise = ArenaService.CreateDecoy(decoyType)
 	for _, part in disguise:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.CanCollide = false

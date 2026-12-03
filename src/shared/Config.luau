@@ -11,8 +11,8 @@ local Config = {
 	ROLE_BANNER_SECONDS = 4, -- how long "You are the HUNTER" / "You are a PROP" stays on screen
 
 	-- Arena
-	DECOY_COUNT = 60,
-	ARENA_SIZE = 120, -- studs, square
+	DECOY_COUNT = 150,
+	ARENA_SIZE = 200, -- studs, square
 	WALL_HEIGHT = 20,
 	WALL_THICKNESS = 2,
 	DECOY_MIN_GAP = 2, -- studs of empty space kept between decoys
@@ -23,8 +23,8 @@ local Config = {
 	PROP_SPAWN_CLEARANCE = 3, -- studs kept between a Prop's start spot and any decoy
 
 	-- Spectator camera (orbits above the arena)
-	SPECTATOR_ORBIT_HEIGHT = 70,
-	SPECTATOR_ORBIT_RADIUS = 90,
+	SPECTATOR_ORBIT_HEIGHT = 110,
+	SPECTATOR_ORBIT_RADIUS = 150,
 	SPECTATOR_ORBIT_SECONDS = 40, -- time for one full circle
 
 	-- Hunter
@@ -39,6 +39,7 @@ local Config = {
 
 	-- Props
 	PROP_FREEZE_COOLDOWN = 1,
+	PROP_CHANGE_COOLDOWN = 3, -- seconds between disguise changes
 	PROP_WALKSPEED = 14,
 }
 

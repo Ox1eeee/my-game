@@ -2,6 +2,7 @@
 -- It only displays what the server sends; it never decides anything about the round.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -20,6 +21,11 @@ local FROZEN_COLOR = Color3.fromRGB(120, 200, 255)
 local RESULT_COLOR = Color3.fromRGB(255, 210, 60)
 local TIMER_WARNING_COLOR = Color3.fromRGB(255, 70, 60)
 
+local IS_TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local PROP_HINT = if IS_TOUCH then "Tap Freeze to stay still, Change to switch disguise" else "F: freeze in place    E: change disguise"
+local PROP_FROZEN_HINT = if IS_TOUCH then "FROZEN - tap Freeze to move" else "FROZEN - press F to move    E: change disguise"
+local HUNTER_HINT = if IS_TOUCH then "Walk up to an object and tap Strike" else "Walk up to an object and click to strike it"
+
 -- Phase text for each role; "default" is used for spectators or before a role is known.
 local PHASE_TEXT = {
 	Intermission = { default = "Next round starting" },
@@ -34,7 +40,7 @@ local WINNER_TEXT = {
 
 local gui
 local phaseLabel, timerLabel, propsPanel, propsLabel, roleBanner, bannerLabel, healthPanel, healthFill, healthLabel
-local freezePanel, freezeLabel, spectatorPanel, blindfold
+local freezePanel, freezeLabel, spectatorPanel, blindfold, strikePanel, strikeLabel
 local anchoredConnection
 
 local state = {
@@ -132,9 +138,15 @@ local function buildGui()
 	healthLabel.ZIndex = 2
 
 	-- Bottom center: freeze hint (Props only; never shown together with the Hunter health bar).
-	freezePanel = makePanel("FreezePanel", UDim2.fromOffset(320, 34), UDim2.new(0.5, 0, 1, -16), Vector2.new(0.5, 1))
+	freezePanel = makePanel("FreezePanel", UDim2.fromOffset(440, 34), UDim2.new(0.5, 0, 1, -16), Vector2.new(0.5, 1))
 	freezeLabel = makeLabel("Text", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), 16, freezePanel)
 	freezePanel.Visible = false
+
+	-- Above the health bar: how to strike (Hunter only, during Hunting).
+	strikePanel = makePanel("StrikePanel", UDim2.fromOffset(400, 30), UDim2.new(0.5, 0, 1, -58), Vector2.new(0.5, 1))
+	strikeLabel = makeLabel("Text", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), 16, strikePanel)
+	strikeLabel.Text = HUNTER_HINT
+	strikePanel.Visible = false
 
 	-- Under the banner: spectator notice.
 	spectatorPanel = makePanel("SpectatorPanel", UDim2.fromOffset(240, 36), UDim2.new(0, 8, 0, 56), Vector2.zero)
@@ -171,13 +183,14 @@ local function refresh()
 	propsPanel.Visible = inRound() or phase == "Ended"
 	healthPanel.Visible = state.role == "Hunter" and inRound()
 	freezePanel.Visible = state.role == "Prop" and inRound()
+	strikePanel.Visible = state.role == "Hunter" and phase == "Hunting"
 	blindfold.Visible = state.role == "Hunter" and phase == "Hiding"
 	spectatorPanel.Visible = state.role == "Spectator" and (inRound() or phase == "Ended")
 	if state.frozen then
-		freezeLabel.Text = "FROZEN - press F to move"
+		freezeLabel.Text = PROP_FROZEN_HINT
 		freezeLabel.TextColor3 = FROZEN_COLOR
 	else
-		freezeLabel.Text = "Press F to freeze in place"
+		freezeLabel.Text = PROP_HINT
 		freezeLabel.TextColor3 = TEXT_COLOR
 	end
 end
