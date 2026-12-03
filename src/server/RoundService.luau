@@ -142,6 +142,7 @@ local function startRound()
 		hunterHealth = Config.HUNTER_START_HEALTH,
 		connections = {},
 		lastFreezeToggle = {},
+		lastDisguiseChange = {},
 		lastStrike = nil,
 		ended = false,
 		winner = nil,
@@ -285,6 +286,35 @@ local function onPlayerRemoving(player)
 	end
 end
 
+-- E key / Change button from a Prop: swap to a new disguise of a different decoy type.
+local function onChangeDisguiseRequest(player)
+	if not round or round.ended or not round.props[player] then
+		return
+	end
+	if phase ~= "Hiding" and phase ~= "Hunting" then
+		return
+	end
+	local now = os.clock()
+	local last = round.lastDisguiseChange[player]
+	if last and now - last < Config.PROP_CHANGE_COOLDOWN then
+		return
+	end
+	local character, humanoid, root = getAliveCharacter(player)
+	if not root then
+		return
+	end
+	round.lastDisguiseChange[player] = now
+
+	local current = DisguiseService.GetDisguise(player)
+	local choices = {}
+	for _, decoyType in ArenaService.DECOY_TYPES do
+		if not current or decoyType ~= current.Name then
+			table.insert(choices, decoyType)
+		end
+	end
+	DisguiseService.Apply(player, character, humanoid, root, choices[math.random(1, #choices)])
+end
+
 -- F key from a Prop: toggle anchoring of their HumanoidRootPart. Anything invalid is ignored.
 local function onFreezeRequest(player)
 	if not round or round.ended or not round.props[player] then
@@ -367,6 +397,7 @@ function RoundService.Start()
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	Remotes.FreezeRequest.OnServerEvent:Connect(onFreezeRequest)
+	Remotes.ChangeDisguiseRequest.OnServerEvent:Connect(onChangeDisguiseRequest)
 	Remotes.StrikeRequest.OnServerEvent:Connect(onStrikeRequest)
 	for _, player in Players:GetPlayers() do
 		onPlayerAdded(player)

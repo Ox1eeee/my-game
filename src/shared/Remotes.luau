@@ -11,6 +11,7 @@ local REMOTE_NAMES = {
 	"HunterHealth",
 	"StrikeRequest",
 	"FreezeRequest",
+	"ChangeDisguiseRequest",
 	"RoundResult",
 }
 
